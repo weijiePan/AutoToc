@@ -1,6 +1,6 @@
 import {createContext, useContext, useState} from "react"; 
-import {FileUpload} from "../model/doc"
-import {useFileManager} from "../api/fileOperations/useFileManager"
+import {FileUpload} from "../model/Document"
+import {useFileManager} from "../api/fileOperations/fileManager"
 import {createDoc} from "../model/docList";
 export const maxFileSize = 20;//20mb
 
