@@ -14,11 +14,15 @@ def find_books_meta(collection, count, metas):
     s = ArchiveSession()
     query= f'mediatype:texts AND collection:{collection}'
     i = 0
-    fields = ["identifier", "title", "imagecount","ocr", "creator", "format"];
+    fields = ["identifier", "title", "imagecount","ocr", "creator", "format", "access-restricted-item", "private"];
     for result in Search(s, query=query,  params={"rows":count}, fields=fields):
         identifier = result.get("identifier")
         if(metas.get(identifier) != None):
             continue
+        access_restricted = result.get("access-restricted-item")
+        if(access_restricted == "true" or access_restricted == "True"):
+            continue
+        
         if((result.get("imagecount") == None or int(result["imagecount"]) < 30 or int(result["imagecount"]) > 400) or result.get('title') == None or result.get("creator") == None):
             continue
         fileformat = result.get("format",[]);
@@ -38,7 +42,12 @@ def find_books_meta(collection, count, metas):
         i+=1
     return metas
 def download_from_identifier(identifier, dest):
-    download(identifier=identifier, destdir=dest)
+    item = get_item(identifier=identifier)
+    files = [f["name"] 
+        for f in item.files
+        if f["name"].lower().endswith("pdf")
+    ]
+    result = download(identifier=identifier, files=files, destdir=dest)
 
     
 

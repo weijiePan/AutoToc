@@ -4,32 +4,31 @@ from pathlib import Path
 from os import path
 from tqdm import tqdm
 current_folder = Path(".").resolve()
+root = path.normpath(path.join(current_folder, "../"))
+download_folder = path.normpath(path.join(root, "download"))
 downloads_csv = path.join(current_folder, "downloaded.csv")
+
 def start_download(source):
     logger = downloads_csv
+
     match(source):
         case "internetarchive":
             archive_download()
     return None
 
 def archive_download():
-    collections = {"americana":0, "newyorkpubliclibrary":0}
+    collections = { "newyorkpubliclibrary":0}
     
     metas = {}
-    max_count = 30
-
-    expected_downloads = 0
-    downloaded = 0
-    skipped = 0
+    max_count = 100
     
     for collection in collections:
-        search_limit = min(max_count, collections[collection])
-        expected_downloads+=search_limit
         collections[collection] = find_collection_size(collection=collection)
+        search_limit = min(max_count, collections[collection])
         find_books_meta(collection, search_limit, metas)
 
     with open(downloads_csv, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=["title", "creator", "imagecount", "ocr"])
+        writer = csv.DictWriter(f, fieldnames=["identifier", "title", "creator", "imagecount", "ocr", "downloaded"])
         writer.writeheader()
         for identifier, meta in metas.items():
             writer.writerow({
@@ -39,8 +38,10 @@ def archive_download():
                 "imagecount":meta["imagecount"],
                 "ocr":meta["ocr"],
                 "downloaded":False,
-            })
-    for i in tqdm(range(1000)):
-        print('hi')
+            }) 
+    pbar = tqdm(total = len(metas))
+    for identifier, meta in metas.items():
+        download_from_identifier(identifier, download_folder)
+        pbar.update(1)
 
 start_download(source="internetarchive")
