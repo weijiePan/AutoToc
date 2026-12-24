@@ -18,7 +18,7 @@ def pdf_to_img(input_path:str, output_folder:str):
 #return a temp file representing the image
 def pdf_to_img_specific_pg(pdf_source:str, page:int):
     #return a temp file
-    images = convert_from_path(pdf_source, first_page = page, last_page=page)
+    images = convert_from_path(pdf_source, first_page = page, last_page=page, use_cropbox=True, dpi=300)
     if(len(images) == 0): return(None)
     input_name = Path(pdf_source).stem
     fd, temp_path = tempfile.mkstemp(suffix=".png")

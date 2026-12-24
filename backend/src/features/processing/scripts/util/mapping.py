@@ -1,4 +1,6 @@
 import re
+from pypdf import PdfReader
+import util.text_reading as tread
 def get_page_candidate(line:str):
     if(not line): raise Exception("empty line")
     left = r'^[0-9]+'
@@ -20,4 +22,19 @@ def get_page_candidate(line:str):
             return int(left_match.group())
         else:
             return int(right_match.group())
+    
+#constant such that expected_page_# + constant = actual_page_#
+def main_page_compensate_constant(pdf_source:str, mapping, toc_end, page_readings, compensator_discovery_limit = 30, reader = None):
+    if(toc_end == None): raise Exception("toc not given")
+    pdf_reader = PdfReader(pdf_source) if reader == None else reader 
+    start = toc_end + 1
+
+    if(start > len(pdf_reader.pages)): raise Exception("insufficient page count") 
+    end = min(start + compensator_discovery_limit, len(pdf_reader.pages))
+    for i in range(start, end):
+        print(f'page{i}')
+        txt = tread.read_page(pdf_source, i, page_readings, pdf_reader).replace("\n", " ")
+        if(re.search(mapping[0][0], txt)!= None):
+                return i - mapping[0][1]
+    return None
     

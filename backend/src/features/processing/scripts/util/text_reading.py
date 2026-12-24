@@ -4,8 +4,11 @@ import pytesseract
 from pytesseract import Output
 from .image_util import pdf_to_img_specific_pg
 from pypdf import PdfReader
+import re
+from .mapping import get_page_candidate
 #check the word count in a random selection of page
 #if no word found, then it is scanned
+
 def is_scanned(pdf_source:str, reader=None):
     arr = [0.2, 0.4, 0.45, 0.65, 0.7, 0.8]
     pdf_reader = PdfReader(pdf_source) if reader == None else reader 
@@ -16,81 +19,104 @@ def is_scanned(pdf_source:str, reader=None):
         if(len(txt) > 0):
             not_scanned += 1
     return False if ((not_scanned / len(arr)) > 0.3) else True
-def read_lines(pdf_source:str, page:int, reader=None):
+def clean_up_title(title: str) -> str:
+    DOTS_RE = re.compile(r'\.{3,}')
+    LEAD_RE = re.compile(r'^(?:(?:[A-Za-z0-9]+\.)+[A-Za-z0-9]+|\d+)[\s.\-:)]*')
+    TRAIL_RE = re.compile(r'(?:[\s\-:]+|\s+)\d+$')
+    text = title.strip()
+    if not text:
+        return ""
+    # 1. Remove runs of 3+ dots anywhere (e.g., table-of-contents leaders)
+    text = DOTS_RE.sub('', text).strip()
+
+    # 2. Remove leading hierarchical codes (A.1.1, 2.2.2) or leading numbers (6 preface)
+    after_lead = LEAD_RE.sub('', text, count=1).strip()
+    text = after_lead or text
+
+    # 3. Remove trailing numbers along with their preceding spaces/separators (preface 6 -> preface)
+    after_trail = TRAIL_RE.sub('', text).strip()
+    text = after_trail or text
+    return text
+
+#split a page's text into lines separated by \n
+def page_to_lines(str:str):
+    if(str == None): return None
+    return list(filter(lambda line: line,list(str.splitlines())))
+#reads pages in terms of 0 index
+def read_lines(pdf_source:str, page:int, page_readings: list[str], reader=None):
     pdf_reader = PdfReader(pdf_source) if reader == None else reader 
+    if(page <= 0 or page > len(pdf_reader.pages)): raise Exception("page size out of bound")
     lines = None
+    if(page_readings[page] != ""): return page_to_lines(page_readings[page])
     if(is_scanned(pdf_source)):
-        lines = ocr_read_lines(pdf_source=pdf_source, page=page, reader = reader)
+        lines = page_to_lines(ocr_read_page(pdf_source=pdf_source, page=page))
     else:    
-        lines = pypdf_read_lines(pdf_source=pdf_source, page=page)
+        lines = page_to_lines(pypdf_read_page(pdf_source=pdf_source, page=page))
         if(len(lines) == 0):
-            lines = ocr_read_lines(pdf_source=pdf_source, page=page)
+            lines = page_to_lines(ocr_read_page(pdf_source=pdf_source, page=page))
+        for l in lines:
+            if(get_page_candidate(l) != None):
+                return lines
+        lines = page_to_lines(ocr_read_page(pdf_source=pdf_source, page=page))
     return lines
+    
+def read_page(pdf_source:str, page:int, page_readings: list[str], reader=None ):
+    pdf_reader = PdfReader(pdf_source) if reader == None else reader 
+    page_txt = None
+    if(page_readings[page] != ""): return page_readings[page]
+    if(is_scanned(pdf_source)):
+        page_txt = ocr_read_page(pdf_source=pdf_source, page=page)
+    else:    
+        page_txt = pypdf_read_page(pdf_source=pdf_source, page=page)
+        if(len(page_txt) == 0):
+            page_txt = ocr_read_page(pdf_source=pdf_source, page=page)
+    if(page != None):
+        page_readings[page] = page_txt
+    return page_txt
         
 
 #group together words based on vertica position 
 #return all the lines in a page
-def ocr_read_lines(
+def ocr_read_page(
     pdf_source: str,
     page: int,
     y_tolerance: int = 12,
     psm: int = 6,
 ) -> list[str]:
+   
+    print(f"ocr reading page{page}")
     image_path = pdf_to_img_specific_pg(pdf_source, page)
-    if not image_path:
-        return []
+    result =[]
+    data = pytesseract.image_to_data(image_path, output_type=Output.DICT)
+    word_heights = sorted(data["height"])
+    word_height_median = word_heights[int(len(word_heights)/2)] if len(word_heights) % 2 == 1 else ((word_heights[int(len(word_heights)/2)-1]) +(word_heights[int(len(word_heights)/2)])) 
+    y_center = None
+    result_row = -1
+    for text, conf, top, height in zip(data["text"], data["conf"], data["top"], data["height"]):
+        if text.strip():   #low confidence text removed
+            if(float(conf)>0.6):
+                #each new result row is decided upon a starting y center
+                #if new text exceeds a distance of y_tolerance, a new row is established
+                current_y_center = top + height/2
+                if(y_center == None or abs(current_y_center - y_center) > y_tolerance):
+                    y_center = current_y_center
+                    result_row+=1
+                    result.append([text])
+                else:
+                    result[result_row].append(text)
+    return("\n".join(list(map(lambda arr: " ".join(arr) ,result))))
 
-    try:
-        with Image.open(image_path) as img:
-            df = pytesseract.image_to_data(
-                img,
-                config=f"--psm {psm}",
-                output_type=Output.DATAFRAME,
-            )
-    finally:
-        Path(image_path).unlink(missing_ok=True)
-    text_series = df["text"].astype(str)
-    words = df[df["text"].notna() & (text_series.str.strip() != "")].copy()
-    words["text"] = text_series.loc[words.index].str.strip()
-    if words.empty:
-        return []
-
-    words["y_center"] = words["top"] + (words["height"] / 2.0)
-    words = words.sort_values("y_center")
-
-    lines: list[list[tuple[int, str]]] = []
-    line_ys: list[float] = []
-
-    for _, row in words.iterrows():
-        yc = float(row["y_center"])
-        matched_idx = None
-
-        for idx, ly in enumerate(line_ys):
-            if abs(yc - ly) <= y_tolerance:
-                matched_idx = idx
-                break
-
-        token = (int(row["left"]), str(row["text"]).strip())
-        if matched_idx is not None:
-            lines[matched_idx].append(token)
-            count = len(lines[matched_idx])
-            line_ys[matched_idx] = ((line_ys[matched_idx] * (count - 1)) + yc) / count
-        else:
-            lines.append([token])
-            line_ys.append(yc)
-
-    return [
-        " ".join(text for _, text in sorted(group, key=lambda item: item[0]))
-        for group in lines
-    ]
 #extract the lines from a page by reading the pdf
-def pypdf_read_lines(pdf_source:str, page:int, reader=None):
+#adjusts page since pypdf reads at index 0
+def pypdf_read_page(pdf_source:str, page:int, reader=None):
+
     if(page < 0): return(None)
     page -= 1
     pdf_reader = PdfReader(pdf_source) if reader == None else reader 
     page = pdf_reader.pages[page]
-    lines = page.extract_text(extraction_mode="layout")
+    lines=""
+    # lines = page.extract_text(extraction_mode="layout")
     if(lines == ""):
         lines =  page.extract_text()
     #extraction_mode=layout can cause some pages to not show up
-    return lines.split("\n")
+    return lines
