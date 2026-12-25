@@ -2,10 +2,10 @@ from pdf2image import convert_from_path, convert_from_bytes
 from pathlib import Path
 import os
 import tempfile
-root = Path.joinpath(Path(__file__).resolve(), "../..").resolve()
+import cv2 as cv
 
 def pdf_to_img(input_path:str, output_folder:str):
-    images = convert_from_path(input_path, last_page=20)
+    images = convert_from_path(pdf_path=input_path, last_page=20)
     input_name = Path(input_path).stem
     i = 0
     for image in images:
@@ -25,4 +25,10 @@ def pdf_to_img_specific_pg(pdf_source:str, page:int):
     os.close(fd)
     images[0].save(temp_path)
     return temp_path
-
+def crop_img(img_source:str):
+    img = cv.imread(img_source, cv.IMREAD_GRAYSCALE)
+    ret, thresh = cv.threshold(img, 127,255, cv.THRESH_BINARY)
+    cv.imshow("thresholded img", ret)
+    cv.waitKey(0)
+    cv.destroyAllWindows()
+         

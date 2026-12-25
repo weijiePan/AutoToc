@@ -7,7 +7,7 @@ import pandas as pd
 import pickle
 import re
 from pypdf import PdfReader
-from .image_util import pdf_to_img_specific_pg
+from ......util.image_util import pdf_to_img_specific_pg
 import util.mapping as mapping
 import util.text_reading as tread
 

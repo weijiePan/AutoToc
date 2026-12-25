@@ -2,7 +2,7 @@ from pathlib import Path
 from PIL import Image
 import pytesseract
 from pytesseract import Output
-from .image_util import pdf_to_img_specific_pg
+from ......util.image_util import pdf_to_img_specific_pg
 from pypdf import PdfReader
 import re
 from .mapping import get_page_candidate

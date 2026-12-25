@@ -1,4 +1,4 @@
-from downloader.archive_downloader import download_from_identifier, find_books_meta,find_collection_size
+from backend.training.data_scraping.downloader.archive_downloader import download_from_identifier, find_books_meta,find_collection_size
 import csv
 from pathlib import Path
 from os import path
