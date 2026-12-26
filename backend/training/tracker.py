@@ -19,7 +19,7 @@ def read_csv_to_set():
         return s 
 def write_down_download(identifiers=[], append=False):
     fields = ["identifier"]
-    if(append):
+    if(not append):
         with open(tracker_csv, "w") as csv_file:
             csv_writer = csv.writer(csv_file)
             csv_writer.writerow(fields)

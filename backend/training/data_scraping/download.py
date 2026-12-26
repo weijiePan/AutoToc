@@ -5,13 +5,14 @@ from os import path
 from tqdm import tqdm
 from ..tracker import write_down_download, read_csv_to_set, clear_csv
 import multiprocessing 
+import math
 def start_download(source, max, download_folder):
     match(source):
         case "internetarchive":
             archive_download(max, download_folder)
     return None
 def archive_download(max, download_folder):
-
+    global pbar
     collections = { "newyorkpubliclibrary":0}
     metas = {}
     max_count = max
@@ -27,11 +28,46 @@ def archive_download(max, download_folder):
     for identifier in removal_list:
         metas.pop(identifier)
         print(f'removed ${identifier}')
-    write_down_download(list(metas.keys()), append=True)
     pbar = tqdm(total = len(metas), desc = "Items to download")
-    for identifier, meta in metas.items():
-        download_from_identifier(identifier, download_folder)
+    identifiers = list(metas.keys())
+    identifier_groups = []
+    group_len = 1 if len(identifiers) < 4 else int(len(identifiers)/4)
+    i = 0
+    for i in range(0, len(identifiers), group_len):
+        identifier_groups.append(identifiers[i: i+group_len])
+    queue = multiprocessing.Queue()
+    processes = []
+    for group in identifier_groups:
+        p = archive_download_process(group, download_folder, queue)
+        p.start()
+        processes.append(p)
+    for _ in range(len(identifiers)):
+        result = queue.get()
+        if(result[0] == "failed"):
+            print(f'failed downloading {result[1]}')
+        else:
+            write_down_download([result[1]], append=True)
         pbar.update(1)
+    for p in processes:
+        p.join()
+    pbar.close()
+    queue.close()
+    queue.join_thread()
+
     return metas
 
-class archive_download_process()
+class archive_download_process(multiprocessing.Process):
+    def __init__(self, identifiers, download_folder, queue):
+        super(archive_download_process, self).__init__()
+        self.identifiers = identifiers
+        self.download_folder = download_folder
+        self.queue = queue
+    def run(self):
+        for identifier in self.identifiers:
+            try:
+                download_from_identifier(identifier, self.download_folder)
+                self.queue.put(("success", identifier))
+            except Exception as e:
+                self.queue.put(("failed", identifier, str(e)))
+        return len(self.identifiers)
+        

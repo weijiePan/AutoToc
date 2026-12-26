@@ -5,6 +5,8 @@ import shutil
 import glob
 from pathlib import Path
 from training.tracker import clear_csv
+from tqdm import tqdm
+
 root_folder = path.normpath(path.join(path.abspath(__file__), "../"))
 training_assets_folder = path.normpath(path.join(root_folder, "training_assets"))
 img_output_folder = path.normpath(path.join(training_assets_folder, "imgs/"))
@@ -13,14 +15,17 @@ cropped_img_folder = path.normpath(path.join(training_assets_folder, "cropped_im
 #covnert all pdfs in pdf folder to img
 def pdfs_pipeline():
     srcs = glob.glob(f'{pdf_output_folder}/*')
+    pbar = tqdm(total = len(srcs), desc="# of pdfs to img")
     for src in srcs:
             for pdf in glob.glob(f'{src}/*'):
                 pdf_to_img(input_path=pdf, output_folder=img_output_folder, last_page=25, dpi=300)
-    
+                pbar.update(1)
 def imgs_pipeline():
     srcs = glob.glob(f'{img_output_folder}/*')
+    pbar = tqdm(total=len(srcs), desc="# of images to crop")
     for src in srcs:
         crop_img(img_source=src, crop_folder=cropped_img_folder)
+        pbar.update(1)
     
 def download_test(source, max, download_folder):
     start_download(source=source, max=max, download_folder=download_folder)
@@ -52,5 +57,5 @@ def main():
     download_test("internetarchive", max_downloads, pdf_output_folder)
     pdfs_pipeline()
     imgs_pipeline()
-    
-main()
+if __name__ == "__main__":
+    main()
