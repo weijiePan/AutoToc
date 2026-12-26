@@ -32,9 +32,6 @@ def crop_img(img_source:str, crop_folder:str):
     points = cv.findNonZero(thresh)    
     x,y,w,h = cv.boundingRect(points)
     thresh = cv.rectangle(thresh, (x,y), (x+w, y+h), (255, 255,255),2)
-    cv.imshow("item", thresh)
-    cv.waitKey(0)
-    cv.destroyAllWindows()
     width, height = img.shape[:2]
     min_start =  (y - 2 if (y - 2) >= 0 else 0, x - 2 if (x - 2) >= 0 else 0 )
     min_end =  (y+h + 2 if (y + h + 2) <= height else height, x + w + 2 if (x + w + 2) <= width else width )

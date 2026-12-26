@@ -4,6 +4,7 @@ from os import path, mkdir
 import shutil
 import glob
 from pathlib import Path
+from training.tracker import clear_csv
 root_folder = path.normpath(path.join(path.abspath(__file__), "../"))
 training_assets_folder = path.normpath(path.join(root_folder, "training_assets"))
 img_output_folder = path.normpath(path.join(training_assets_folder, "imgs/"))
@@ -32,15 +33,24 @@ def initializing_training_assets():
     if(not Path(cropped_img_folder).exists()):
         mkdir(cropped_img_folder)
 def clear_training_assets():
-    shutil.rmtree(img_output_folder)
-    shutil.rmtree(pdf_output_folder)
-    shutil.rmtree(cropped_img_folder)
+    clear_csv()
+    if(Path(img_output_folder).exists()):
+        shutil.rmtree(img_output_folder)
+    if(Path(pdf_output_folder).exists()):
+        shutil.rmtree(pdf_output_folder)
+    if(Path(cropped_img_folder).exists()):
+        shutil.rmtree(cropped_img_folder)
     
 def main():
-    # clear_training_assets()
-    # initializing_training_assets()
-    # download_test("internetarchive", 1, pdf_output_folder)
-    # pdfs_pipeline()
+    print("max_downloads: ")
+    max_downloads = int(input())
+    print("is it fresh start(True or False):" )
+    is_fresh_start = True if input() == "True" else False
+    if(is_fresh_start):
+        clear_training_assets()
+    initializing_training_assets()
+    download_test("internetarchive", max_downloads, pdf_output_folder)
+    pdfs_pipeline()
     imgs_pipeline()
     
 main()

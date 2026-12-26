@@ -47,7 +47,7 @@ def download_from_identifier(identifier, dest):
         for f in item.files
         if f["name"].lower().endswith("pdf")
     ]
-    result = download(identifier=identifier, files=files, destdir=dest)
+    result = download(identifier=identifier, files=[files[0]], destdir=dest)
 
     
 
