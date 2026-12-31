@@ -2,13 +2,16 @@ from pathlib import Path
 from PIL import Image
 import pytesseract
 from pytesseract import Output
-from ......util.image_util import pdf_to_img_specific_pg
 from pypdf import PdfReader
 import re
 from .mapping import get_page_candidate
+from os import path, getenv
+from dotenv import load_dotenv
 #check the word count in a random selection of page
 #if no word found, then it is scanned
-
+backend_root = Path(__file__).resolve().parents[1]
+env = backend_root / ".env"
+load_dotenv(dotenv_path=env)
 def is_scanned(pdf_source:str, reader=None):
     arr = [0.2, 0.4, 0.45, 0.65, 0.7, 0.8]
     pdf_reader = PdfReader(pdf_source) if reader == None else reader 
@@ -73,21 +76,31 @@ def read_page(pdf_source:str, page:int, page_readings: list[str], reader=None ):
     if(page != None):
         page_readings[page] = page_txt
     return page_txt
-        
 
-#group together words based on vertica position 
+#get a bounding box for all the lines in a page
+# returns left, top, width, height    
+def lines_bounding_box(img_data):
+    top_sorted = sorted(img_data["top"])
+    left_sorted = sorted(img_data["left"])
+    top = float(top_sorted[0])
+    left = float(left_sorted[0])
+    height = float(top_sorted[-1] - top)
+    width = float(left_sorted[-1] - left)
+    return({
+        "top":top,
+        "left":left,
+        "height":height,
+        "width":width
+    })
+#group together words based on vertical position 
 #return all the lines in a page
 def ocr_read_page(
-    pdf_source: str,
-    page: int,
+    img_data,
     y_tolerance: int = 12,
-    psm: int = 6,
 ) -> list[str]:
    
-    print(f"ocr reading page{page}")
-    image_path = pdf_to_img_specific_pg(pdf_source, page)
     result =[]
-    data = pytesseract.image_to_data(image_path, output_type=Output.DICT)
+    data = img_data
     word_heights = sorted(data["height"])
     word_height_median = word_heights[int(len(word_heights)/2)] if len(word_heights) % 2 == 1 else ((word_heights[int(len(word_heights)/2)-1]) +(word_heights[int(len(word_heights)/2)])) 
     y_center = None
@@ -104,7 +117,8 @@ def ocr_read_page(
                     result.append([text])
                 else:
                     result[result_row].append(text)
-    return("\n".join(list(map(lambda arr: " ".join(arr) ,result))))
+    result = list(map(lambda line_arr: " ".join(line_arr), result))
+    return(result)
 
 #extract the lines from a page by reading the pdf
 #adjusts page since pypdf reads at index 0

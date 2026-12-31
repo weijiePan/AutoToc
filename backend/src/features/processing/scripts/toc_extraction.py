@@ -1,8 +1,8 @@
-from util import text_reading as tread
-from util import toc_classifier as toc
+from backend.util import text_reading as tread
+from backend.util import toc_classifier as toc
 from pypdf import PdfReader
 from backend.util.image_util import pdf_to_img_specific_pg
-import util.mapping as mapping
+import backend.util.mapping as mapping
 from pathlib import Path
 import re
 is_scanned = False

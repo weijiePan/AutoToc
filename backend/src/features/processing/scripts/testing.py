@@ -2,10 +2,10 @@ import sys
 import os
 from pathlib import Path
 from dotenv import load_dotenv, dotenv_values 
-from util import text_reading as tread
+from backend.util import text_reading as tread
 # from utiltoc_extraction import extract_toc, get_toc_region, main_page_compensate_constant
-from util import toc_classifier as toc
-from util.text_reading import is_scanned
+from backend.util import toc_classifier as toc
+from backend.util.text_reading import is_scanned
 from toc_extraction import extract_toc
 
 src = Path.joinpath(Path(__file__), "../../../../").resolve()

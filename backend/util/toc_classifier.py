@@ -7,9 +7,9 @@ import pandas as pd
 import pickle
 import re
 from pypdf import PdfReader
-from ......util.image_util import pdf_to_img_specific_pg
-import util.mapping as mapping
-import util.text_reading as tread
+from .image_util import pdf_to_img_specific_pg
+import backend.util.mapping as mapping
+import backend.util.text_reading as tread
 
 
 py_root = Path.joinpath(Path(__file__).resolve(), "../../../").resolve()

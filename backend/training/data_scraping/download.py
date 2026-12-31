@@ -1,7 +1,8 @@
 from .downloader.archive_downloader import download_from_identifier, find_books_meta,find_collection_size
 import csv
 from pathlib import Path
-from os import path
+from os import path, cpu_count
+
 from tqdm import tqdm
 from ..tracker import write_down_download, read_csv_to_set, clear_csv
 import multiprocessing 
@@ -18,7 +19,9 @@ def archive_download(max, download_folder):
     max_count = max
     for collection in collections:
         collections[collection] = find_collection_size(collection=collection)
+        
         search_limit = min(max_count, collections[collection])
+        print(f'search limit:{search_limit}')
         find_books_meta(collection, search_limit, metas)
     s = read_csv_to_set()
     removal_list = []
@@ -31,7 +34,8 @@ def archive_download(max, download_folder):
     pbar = tqdm(total = len(metas), desc = "Items to download")
     identifiers = list(metas.keys())
     identifier_groups = []
-    group_len = 1 if len(identifiers) < 4 else int(len(identifiers)/4)
+    group_len = int(len(identifiers)/cpu_count())
+    if(group_len == 0 ): group_len = 1
     i = 0
     for i in range(0, len(identifiers), group_len):
         identifier_groups.append(identifiers[i: i+group_len])
